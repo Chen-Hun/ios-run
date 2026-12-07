@@ -1,0 +1,10 @@
+# 运行依赖（Python 3.10+）
+#
+#   python -m venv .venv
+#   .venv/Scripts/python.exe -m pip install -r requirements.txt     # Windows
+#   .venv/bin/python -m pip install -r requirements.txt             # macOS / Linux
+#
+# 国内网络可加：-i https://pypi.tuna.tsinghua.edu.cn/simple
+
+pymobiledevice3>=11.0.0
+PyYAML>=6.0

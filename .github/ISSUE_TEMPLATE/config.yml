@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 排错手册
+    url: https://github.com/Chen-Hun/ios-run/blob/main/docs/troubleshooting.md
+    about: 连不上设备、定位不生效等常见问题先看这里

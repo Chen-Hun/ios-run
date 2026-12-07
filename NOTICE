@@ -1,0 +1,45 @@
+iOSRealRun Modern
+=================
+
+This project is a **derivative work** of iOSRealRun-cli-17:
+
+    iOSRealRun-cli-17
+    https://github.com/iOSRealRun/iOSRealRun-cli-17
+    Copyright (c) the iOSRealRun contributors
+    Licensed under the Mozilla Public License 2.0 (MPL-2.0)
+
+As required by MPL-2.0, this project is distributed under the same licence
+(see ``LICENSE``), and every file that was modified or derived from the
+upstream project carries a header stating its origin.
+
+Third-party assets and components
+---------------------------------
+
+* **Leaflet 1.9.4** — BSD-2-Clause — bundled unmodified in ``route_editor/lib/``
+  for offline use. https://leafletjs.com/
+* **高德地图 / AMap raster tiles** — used at runtime by ``route_editor/index.html``
+  through the public ``webst``/``webrd`` tile endpoints; tiles are *not* redistributed
+  with this repository. Map data © AMap.
+* **pymobiledevice3** — GPL-3.0 — an optional runtime dependency, *not* bundled.
+  https://github.com/doronz88/pymobiledevice3
+* **PyYAML** — MIT — runtime dependency, not bundled.
+
+The route sample in ``examples/myroute-track.txt`` only contains coordinates of a
+public athletics track, generated with the bundled route editor.
+
+What changed relative to upstream
+---------------------------------
+
+* The device layer was rewritten for ``pymobiledevice3`` 11.x. Upstream targets 2.46.1,
+  which cannot reach ``com.apple.instruments.dtservicehub`` on iOS 17+ (verified on
+  iOS 27.0.1: 7 untrusted services advertised, no DVT service at all).
+* The runtime no longer needs Administrator/root privileges: the modern
+  pymobiledevice3 userspace tunnel replaces the old TUN/WinTun device.
+* ``run.py``'s synchronous busy-wait loop became an ``asyncio`` loop with real
+  pacing, cooperative cancellation and periodic progress output.
+* ``geopy`` was replaced by an in-module haversine, so that dependency is gone.
+* The route parsing was hardened (JSON or Python-literal input, validation,
+  clearer errors) and wrapped in a ``Route`` object.
+* A project-local, offline route editor replaced the upstream instructions that
+  point at a now-dead website (``fakerun.myth.cx`` returns an empty 200 response).
+* Tests, CI, type-checked public modules and packaging metadata were added.

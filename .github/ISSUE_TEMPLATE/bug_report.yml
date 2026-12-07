@@ -1,0 +1,62 @@
+name: Bug 报告
+description: 程序运行异常、定位不生效等问题
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请先看 [`docs/troubleshooting.md`](../blob/main/docs/troubleshooting.md)，
+        并尽量附上 `iosrealrun --diagnose` 的输出。
+  - type: input
+    id: os
+    attributes:
+      label: 操作系统
+      placeholder: Windows 11 / macOS 15 / Ubuntu 24.04
+    validations:
+      required: true
+  - type: input
+    id: ios
+    attributes:
+      label: iOS 版本与机型
+      placeholder: iOS 27.0.1 / iPhone18,3
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: 版本
+      placeholder: iosrealrun 1.0.0, pymobiledevice3 11.69.1, Python 3.12.10
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 出问题的环节
+      options:
+        - 安装依赖
+        - 连不上设备 / 隧道建立失败
+        - 连接成功但定位没变化
+        - 退出后定位没恢复
+        - 路线或配置解析
+        - 路线编辑器
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 连接 iPhone，解锁并信任
+        2. 执行 iosrealrun
+        3. 看到 ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 输出 / 报错
+      description: 请粘贴完整输出（可先用 `--dry-run` 和 `--diagnose` 分别跑一次）
+      render: shell
+    validations:
+      required: true

@@ -1,0 +1,15 @@
+# 统一换行符，避免 Windows/macOS 提交时互相污染
+* text=auto eol=lf
+
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.sh  text eol=lf
+
+# 二进制
+*.png binary
+*.jpg binary
+*.gif binary
+*.dmg binary
+
+# Leaflet 是第三方原样文件，不做换行符转换，方便比对上游
+route_editor/lib/* -text

@@ -1,0 +1,16 @@
+# iOSRealRun Modern 配置
+#
+# v / speed        速度，单位 m/s。换算参考：
+#                    2.78 ≈ 6'00"/km     3.33 ≈ 5'00"/km
+#                    4.17 ≈ 4'00"/km     2.00 ≈ 8'20"/km
+# routeConfig      路线文件路径（相对于项目根目录）。
+#                  路线文件统一放在 routes 文件夹里，例如 routes/myroute.txt
+
+#
+# 下面两项是可选项，不写就用默认值：
+# speed_jitter     每圈速度随机幅度（± m/s），默认 15
+# interval         每个定位点的发送间隔（秒），默认 0.2
+# random_parts     路线随机扰动的分段数，默认 5
+
+v: 3.3
+routeConfig: "routes/swust-track.txt"

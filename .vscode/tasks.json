@@ -1,0 +1,51 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "安装依赖",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe -m pip install -r requirements.txt",
+      "windows": {
+        "command": ".venv\\Scripts\\python.exe -m pip install -r requirements.txt"
+      },
+      "linux": { "command": ".venv/bin/python -m pip install -r requirements.txt" },
+      "osx": { "command": ".venv/bin/python -m pip install -r requirements.txt" },
+      "problemMatcher": []
+    },
+    {
+      "label": "运行测试",
+      "type": "shell",
+      "command": "python -m pytest -q",
+      "windows": { "command": ".venv\\Scripts\\python.exe -m pytest -q" },
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "静态检查",
+      "type": "shell",
+      "command": "python -m ruff check .",
+      "windows": { "command": ".venv\\Scripts\\python.exe -m ruff check ." },
+      "problemMatcher": []
+    },
+    {
+      "label": "格式化",
+      "type": "shell",
+      "command": "python -m ruff format .",
+      "windows": { "command": ".venv\\Scripts\\python.exe -m ruff format ." },
+      "problemMatcher": []
+    },
+    {
+      "label": "只解析路线",
+      "type": "shell",
+      "command": "python -m iosrealrun -c config.example.yaml --dry-run",
+      "windows": { "command": ".venv\\Scripts\\python.exe -m iosrealrun -c config.example.yaml --dry-run" },
+      "problemMatcher": []
+    },
+    {
+      "label": "检查全部（测试 + 静态 + 格式）",
+      "dependsOrder": "sequence",
+      "dependsOn": ["运行测试", "静态检查", "格式化"],
+      "problemMatcher": []
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.eggs/
+
+# 虚拟环境
+.venv/
+.venv-*/
+venv/
+
+# 测试与覆盖率
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# 工具
+.ruff_cache/
+.mypy_cache/
+*.log
+
+# 本机配置（示例见 config.example.yaml）
+config.yaml
+
+# 你自己的路线文件默认不进仓库（会暴露你常跑的场地）
+routes/*.txt
+!routes/swust-track.txt
+
+# 编辑器 / 系统
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+
+
+# pytest 临时目录（部分环境会落在项目内）
+pytest-of-*/
+
+# 打包产物（tools/make-portable-zip.ps1）
+dist/

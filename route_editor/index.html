@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>路线编辑器 · iOSRealRun-cli-17</title>
+<link rel="stylesheet" href="lib/leaflet.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: "Microsoft YaHei", -apple-system, Segoe UI, Roboto, sans-serif; }
+  #app { display: flex; height: 100%; }
+  #map { flex: 1; min-width: 0; background: #e8e8e8; }
+  #panel {
+    width: 372px; flex: none; height: 100%; overflow-y: auto;
+    background: #1e2229; color: #dfe4ec; padding: 14px 16px 40px;
+    border-left: 1px solid #2d333d; font-size: 13px; line-height: 1.6;
+  }
+  h1 { font-size: 15px; margin: 0 0 4px; color: #fff; font-weight: 600; }
+  .sub { color: #8b94a3; font-size: 12px; margin-bottom: 14px; }
+  fieldset { border: 1px solid #2d333d; border-radius: 8px; padding: 10px 12px 12px; margin: 0 0 12px; }
+  legend { color: #7fd1ff; font-size: 12px; padding: 0 6px; }
+  button {
+    background: #2b6cb0; color: #fff; border: 0; border-radius: 6px;
+    padding: 7px 11px; font-size: 12.5px; cursor: pointer; font-family: inherit;
+  }
+  button:hover { background: #2c7fd1; }
+  button.ghost { background: #333a45; }
+  button.ghost:hover { background: #414a58; }
+  button.danger { background: #8a2b2b; }
+  button.danger:hover { background: #a33; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .stat { display: flex; justify-content: space-between; padding: 2px 0; border-bottom: 1px dashed #2d333d; }
+  .stat:last-child { border-bottom: 0; }
+  .stat b { color: #7fd1ff; font-weight: 600; }
+  input[type=number], input[type=text], textarea {
+    background: #151a21; color: #dfe4ec; border: 1px solid #333a45;
+    border-radius: 6px; padding: 6px 8px; font-size: 12.5px; font-family: inherit; width: 100%;
+  }
+  input:focus, textarea:focus { outline: none; border-color: #2b6cb0; }
+  textarea { resize: vertical; font-family: Consolas, "Courier New", monospace; font-size: 11.5px; line-height: 1.5; }
+  .hint { color: #8b94a3; font-size: 11.5px; line-height: 1.65; }
+  .warn { color: #ffb454; }
+  .ok { color: #6ee7a8; }
+  .dot-wrap { background: transparent; border: 0; }
+  .dot {
+    width: 13px; height: 13px; border-radius: 50%;
+    background: #ff5c5c; border: 2px solid #fff;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.55);
+  }
+  .dot.first { background: #22c55e; }
+  label.chk { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12.5px; }
+  #status { font-size: 11.5px; color: #8b94a3; min-height: 17px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="map"></div>
+
+  <div id="panel">
+    <h1>路线编辑器</h1>
+    <div class="sub">iOSRealRun-cli-17 · 替代已失效的 fakerun.myth.cx</div>
+
+    <fieldset>
+      <legend>① 画路线</legend>
+      <div class="hint">
+        在地图上<b>单击加点</b>，<b>拖动圆点</b>可微调位置，<b>点圆点</b>可删除。只画<b>一圈</b>，首尾要接上（程序会自动闭合）。
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button id="btnUndo" class="ghost">撤销</button>
+        <button id="btnClear" class="danger">清空</button>
+        <label class="chk"><input type="checkbox" id="chkSatellite"> 卫星影像</label>
+      </div>
+      <div id="status"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>② 一圈数据</legend>
+      <div class="stat"><span>点数</span><b id="statN">0</b></div>
+      <div class="stat"><span>一圈长度</span><b id="statLen">—</b></div>
+      <div class="stat">
+        <span>速度 v (m/s)</span>
+        <span style="display:flex;gap:6px;align-items:center">
+          <input type="number" id="inpV" value="3.3" step="0.1" min="0.5" max="12" style="width:74px;padding:3px 6px">
+        </span>
+      </div>
+      <div class="stat"><span>单圈用时</span><b id="statTime">—</b></div>
+      <div class="stat"><span>对应配速</span><b id="statPace">—</b></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>③ 导出给程序</legend>
+      <div class="hint" style="margin-bottom:8px">
+        已自动从高德坐标(GCJ-02)转成本项目需要的<b>百度坐标(BD-09)</b>，程序会自己再转 WGS-84 给手机，<span class="ok">不用你换算</span>。
+      </div>
+      <textarea id="out" rows="6" readonly placeholder="画完点这里上方的按钮生成…"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button id="btnGen">生成坐标</button>
+        <button id="btnCopy" class="ghost">复制</button>
+        <button id="btnDownload" class="ghost">存为 .txt</button>
+      </div>
+      <div class="hint">
+        <b>用法：</b>存成 <code>myroute.txt</code> 后，把文件放进项目里的
+        <code>routes</code> 文件夹，再把 <code>config.yaml</code> 的
+        <code>routeConfig</code> 改成 <code>"routes/myroute.txt"</code>；
+        或者直接运行 <code>iosrealrun --route myroute</code>（路径前后缀都可省略）。
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>④ 从已有路线继续编辑</legend>
+      <div class="row">
+        <button id="btnImportFile" class="ghost">选择 .txt 文件</button>
+        <input type="file" id="fileInput" accept=".txt,.json,text/plain" hidden>
+      </div>
+      <textarea id="inpImport" rows="3" placeholder='粘贴 {"lng":"...","lat":"..."},{...} 后点下方按钮'></textarea>
+      <div class="row" style="margin-top:8px">
+        <button id="btnImportText" class="ghost">导入文本</button>
+      </div>
+      <div class="hint">导入的坐标按 BD-09 解读并显示到地图上，可继续加点/拖动。</div>
+    </fieldset>
+
+    <fieldset>
+      <legend>⑤ 跳到位置</legend>
+      <div class="row">
+        <input type="text" id="inpGoto" placeholder="经度,纬度 例如 120.7442,30.5318">
+        <button id="btnGoto" class="ghost" style="flex:none">跳转</button>
+      </div>
+      <div class="hint">也可以按住鼠标拖动地图、滚轮缩放找到你的操场/路线。</div>
+    </fieldset>
+  </div>
+</div>
+
+<script src="lib/leaflet.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- 坐标系工具 ----------
+     地图底图用高德(GCJ-02)：Leaflet 点击得到的经纬度 = GCJ-02。
+     程序 run.py 会把路线文件当作 BD-09 再转成 WGS-84，
+     所以导出时 GCJ-02 -> BD-09；导入时 BD-09 -> GCJ-02。
+     误差实测 < 0.5 m。 */
+  var X_PI = Math.PI * 3000.0 / 180.0;
+  var PI = Math.PI;
+  var AA = 6378245.0;
+  var EE = 0.00669342162296594323;
+
+  function gcj02ToBd09(lng, lat) {
+    var z = Math.sqrt(lng * lng + lat * lat) + 0.00002 * Math.sin(lat * X_PI);
+    var theta = Math.atan2(lat, lng) + 0.000003 * Math.cos(lng * X_PI);
+    return { lng: z * Math.cos(theta) + 0.0065, lat: z * Math.sin(theta) + 0.006 };
+  }
+
+  function bd09ToGcj02(lng, lat) {
+    var x = lng - 0.0065, y = lat - 0.006;
+    var z = Math.sqrt(x * x + y * y) - 0.00002 * Math.sin(y * X_PI);
+    var theta = Math.atan2(y, x) - 0.000003 * Math.cos(x * X_PI);
+    return { lng: z * Math.cos(theta), lat: z * Math.sin(theta) };
+  }
+
+  function haversine(a, b) {
+    var R = 6371008.8;
+    var p1 = a.lat * PI / 180, p2 = b.lat * PI / 180;
+    var dp = p2 - p1, dl = (b.lng - a.lng) * PI / 180;
+    var h = Math.sin(dp / 2) * Math.sin(dp / 2) +
+            Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+
+  function loopLength(pts) {
+    if (pts.length < 2) return 0;
+    var s = 0;
+    for (var i = 0; i < pts.length; i++) s += haversine(pts[i], pts[(i + 1) % pts.length]);
+    return s;
+  }
+
+  function fmtDuration(sec) {
+    if (!isFinite(sec) || sec <= 0) return '—';
+    var m = Math.floor(sec / 60), s = Math.round(sec % 60);
+    if (s === 60) { m += 1; s = 0; }
+    return m + ' 分 ' + (s < 10 ? '0' : '') + s + ' 秒';
+  }
+
+  /* ---------- 地图 ---------- */
+  var vecLayer = L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+    subdomains: ['1', '2', '3', '4'], maxZoom: 18, minZoom: 3, attribution: '© 高德地图'
+  });
+  var satLayer = L.tileLayer('https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}', {
+    subdomains: ['1', '2', '3', '4'], maxZoom: 18, minZoom: 3, attribution: '© 高德地图'
+  });
+  var satLabel = L.tileLayer('https://webst0{s}.is.autonavi.com/appmaptile?style=8&x={x}&y={y}&z={z}', {
+    subdomains: ['1', '2', '3', '4'], maxZoom: 18, minZoom: 3
+  });
+
+  var map = L.map('map', {
+    center: [30.5318, 120.7442],
+    zoom: 16,
+    layers: [vecLayer],
+    zoomControl: true
+  });
+  L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
+
+  /* ---------- 状态 ---------- */
+  var pts = [];          // [{lng, lat}]  GCJ-02
+  var markers = [];
+  var polyline = null;
+  var history = [];      // 撤销栈（保存点集快照）
+
+  var dotIcon = L.divIcon({ className: 'dot-wrap', html: '<div class="dot"></div>', iconSize: [13, 13], iconAnchor: [6.5, 6.5] });
+  var dotIconFirst = L.divIcon({ className: 'dot-wrap', html: '<div class="dot first"></div>', iconSize: [13, 13], iconAnchor: [6.5, 6.5] });
+
+  function snapshot() {
+    history.push(JSON.stringify(pts));
+    if (history.length > 200) history.shift();
+  }
+
+  function setStatus(msg, cls) {
+    var el = document.getElementById('status');
+    el.textContent = msg || '';
+    el.className = cls || '';
+  }
+
+  function redraw() {
+    markers.forEach(function (m) { map.removeLayer(m); });
+    markers = [];
+    if (polyline) { map.removeLayer(polyline); polyline = null; }
+
+    if (pts.length >= 2) {
+      var ring = pts.concat([pts[0]]);
+      polyline = L.polyline(ring.map(function (p) { return [p.lat, p.lng]; }), {
+        color: '#ff3b30', weight: 4, opacity: 0.85
+      }).addTo(map);
+    }
+
+    pts.forEach(function (p, i) {
+      var mk = L.marker([p.lat, p.lng], {
+        icon: i === 0 ? dotIconFirst : dotIcon,
+        draggable: true,
+        keyboard: false
+      }).addTo(map);
+
+      mk.on('dragend', function (e) {
+        var ll = e.target.getLatLng();
+        snapshot();
+        pts[i] = { lng: ll.lng, lat: ll.lat };
+        redraw(); updateStats(); invalidateOutput();
+        setStatus('已移动第 ' + (i + 1) + ' 个点', 'ok');
+      });
+
+      mk.on('click', function (e) {
+        L.DomEvent.stopPropagation(e);
+        snapshot();
+        pts.splice(i, 1);
+        redraw(); updateStats(); invalidateOutput();
+        setStatus('已删除第 ' + (i + 1) + ' 个点（可撤销）', 'ok');
+      });
+
+      mk.bindTooltip('点 ' + (i + 1), { direction: 'top', offset: [0, -10] });
+      markers.push(mk);
+    });
+
+    saveLocal();
+  }
+
+  function updateStats() {
+    var n = pts.length;
+    var len = loopLength(pts);
+    document.getElementById('statN').textContent = n;
+    document.getElementById('statLen').textContent = n < 2 ? '—' :
+      (len >= 1000 ? (len / 1000).toFixed(2) + ' km' : len.toFixed(0) + ' m') + '（' + len.toFixed(1) + ' m）';
+
+    var v = parseFloat(document.getElementById('inpV').value);
+    if (!isFinite(v) || v <= 0) v = 3.3;
+    var t = len / v;
+    document.getElementById('statTime').textContent = n < 2 ? '—' : fmtDuration(t);
+    document.getElementById('statPace').textContent = n < 2 ? '—' : fmtPace(v);
+  }
+
+  function fmtPace(v) {
+    var secPerKm = 1000 / v;
+    var m = Math.floor(secPerKm / 60), s = Math.round(secPerKm % 60);
+    if (s === 60) { m += 1; s = 0; }
+    return m + "'" + (s < 10 ? '0' : '') + s + '" /km';
+  }
+
+  function invalidateOutput() {
+    document.getElementById('out').value = '';
+  }
+
+  /* ---------- 交互 ---------- */
+  map.on('click', function (e) {
+    snapshot();
+    pts.push({ lng: e.latlng.lng, lat: e.latlng.lat });
+    redraw(); updateStats(); invalidateOutput();
+    setStatus('已添加第 ' + pts.length + ' 个点', 'ok');
+  });
+
+  document.getElementById('btnUndo').addEventListener('click', function () {
+    if (!history.length) { setStatus('没有可撤销的操作', 'warn'); return; }
+    pts = JSON.parse(history.pop());
+    redraw(); updateStats(); invalidateOutput();
+    setStatus('已撤销，当前 ' + pts.length + ' 个点', 'ok');
+  });
+
+  document.getElementById('btnClear').addEventListener('click', function () {
+    if (!pts.length) return;
+    snapshot();
+    pts = [];
+    redraw(); updateStats(); invalidateOutput();
+    setStatus('已清空', 'ok');
+  });
+
+  document.getElementById('chkSatellite').addEventListener('change', function (e) {
+    if (e.target.checked) {
+      map.removeLayer(vecLayer);
+      map.addLayer(satLayer); map.addLayer(satLabel);
+    } else {
+      map.removeLayer(satLayer); map.removeLayer(satLabel);
+      map.addLayer(vecLayer);
+    }
+  });
+
+  document.getElementById('inpV').addEventListener('input', updateStats);
+
+  /* 生成导出坐标（GCJ-02 -> BD-09，字符串格式，与项目自带文件一致） */
+  function generate() {
+    if (pts.length < 3) {
+      setStatus('至少要 3 个点才能围成一圈', 'warn');
+      return;
+    }
+    var parts = pts.map(function (p) {
+      var b = gcj02ToBd09(p.lng, p.lat);
+      return '{"lng":"' + b.lng.toFixed(13) + '","lat":"' + b.lat.toFixed(13) + '"}';
+    });
+    document.getElementById('out').value = parts.join(',');
+    setStatus('已生成 ' + pts.length + ' 个点的 BD-09 坐标', 'ok');
+  }
+
+  document.getElementById('btnGen').addEventListener('click', generate);
+
+  document.getElementById('btnCopy').addEventListener('click', async function () {
+    var ta = document.getElementById('out');
+    if (!ta.value) generate();
+    if (!ta.value) return;
+    try {
+      await navigator.clipboard.writeText(ta.value);
+      setStatus('已复制到剪贴板', 'ok');
+    } catch (err) {
+      ta.select(); ta.setSelectionRange(0, 999999);
+      try { document.execCommand('copy'); setStatus('已复制（兼容模式）', 'ok'); }
+      catch (e2) { setStatus('复制失败，请手动全选复制', 'warn'); }
+    }
+  });
+
+  document.getElementById('btnDownload').addEventListener('click', function () {
+    if (!document.getElementById('out').value) generate();
+    var text = document.getElementById('out').value;
+    if (!text) return;
+    var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'myroute.txt';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    setStatus('已下载 myroute.txt，放进项目目录并改 config.yaml', 'ok');
+  });
+
+  /* ---------- 导入 ---------- */
+  function importRouteFromText(text) {
+    if (!text || !text.trim()) { setStatus('内容为空', 'warn'); return; }
+    var arr;
+    try {
+      var norm = text.trim().replace(/[\r\n\t]/g, ' ').replace(/,\s*$/, '');
+      arr = JSON.parse('[' + norm + ']');
+    } catch (err) {
+      setStatus('解析失败：需为 {"lng":..,"lat":..},{...} 形式', 'warn');
+      return;
+    }
+    var out = [];
+    for (var i = 0; i < arr.length; i++) {
+      var lng = parseFloat(arr[i].lng), lat = parseFloat(arr[i].lat);
+      if (!isFinite(lng) || !isFinite(lat)) continue;
+      var g = bd09ToGcj02(lng, lat);          // 路线文件是 BD-09
+      out.push({ lng: g.lng, lat: g.lat });
+    }
+    if (!out.length) { setStatus('没有解析到有效坐标', 'warn'); return; }
+    snapshot();
+    pts = out;
+    redraw(); updateStats(); invalidateOutput();
+    var len = loopLength(pts);
+    map.fitBounds(pts.map(function (p) { return [p.lat, p.lng]; }), { padding: [40, 40] });
+    setStatus('已导入 ' + pts.length + ' 个点，长度 ' + len.toFixed(0) + ' m', 'ok');
+  }
+
+  document.getElementById('btnImportText').addEventListener('click', function () {
+    importRouteFromText(document.getElementById('inpImport').value);
+  });
+
+  document.getElementById('btnImportFile').addEventListener('click', function () {
+    document.getElementById('fileInput').click();
+  });
+
+  document.getElementById('fileInput').addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    var fr = new FileReader();
+    fr.onload = function () { importRouteFromText(String(fr.result)); };
+    fr.readAsText(f, 'utf-8');
+    e.target.value = '';
+  });
+
+  /* ---------- 跳转 ---------- */
+  document.getElementById('btnGoto').addEventListener('click', function () {
+    var raw = document.getElementById('inpGoto').value.trim();
+    var m = raw.split(/[,\s;]+/).map(parseFloat);
+    if (m.length < 2 || !isFinite(m[0]) || !isFinite(m[1])) {
+      setStatus('格式：经度,纬度（例如 120.7442,30.5318）', 'warn');
+      return;
+    }
+    // 输入按 BD-09 理解（和路线文件一致），转 GCJ-02 显示
+    var g = bd09ToGcj02(m[0], m[1]);
+    map.setView([g.lat, g.lng], 17);
+    setStatus('已跳转', 'ok');
+  });
+
+  /* ---------- 本地自动保存 ---------- */
+  var KEY = 'iosrealrun_route_v1';
+  function saveLocal() {
+    try { localStorage.setItem(KEY, JSON.stringify(pts)); } catch (e) { /* file:// 可能不可用 */ }
+  }
+  function loadLocal() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return;
+      var a = JSON.parse(raw);
+      if (Array.isArray(a) && a.length && a.length < 20000) pts = a;
+    } catch (e) { /* ignore */ }
+  }
+
+  /* ---------- 启动 ---------- */
+  loadLocal();
+  redraw();
+  updateStats();
+  if (pts.length) {
+    map.fitBounds(pts.map(function (p) { return [p.lat, p.lng]; }), { padding: [40, 40] });
+    setStatus('已恢复上次编辑的 ' + pts.length + ' 个点', 'ok');
+  } else {
+    setStatus('在地图上单击开始画第一圈');
+  }
+})();
+</script>
+</body>
+</html>
